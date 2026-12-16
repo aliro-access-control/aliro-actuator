@@ -40,10 +40,7 @@ class Certificate:
 
     serial_number_max_len = 20
     issuer_max_len = 32
-    validity_not_before_min_len = 13
-    validity_not_before_max_len = 15
-    validity_not_after_min_len = 13
-    validity_not_after_max_len = 15
+    validity_lengths = (13, 15)  # RFC 5280 UTCTime and GeneralizedTime
     subject_max_len = 32
 
     def __init__(
@@ -174,8 +171,13 @@ class Certificate:
                             encoder.write("2.5.4.3", Numbers.ObjectIdentifier)
                             encoder.write(self.issuer, Numbers.UTF8String)
                 with encoder.construct(Numbers.Sequence):
-                    encoder.write(self.validity_not_before, Numbers.UTCTime)
-                    encoder.write(self.validity_not_after, Numbers.UTCTime)
+                    for validity in (self.validity_not_before, self.validity_not_after):
+                        if len(validity) == 13:
+                            encoder.write(validity, Numbers.UTCTime)
+                        elif len(validity) == 15:
+                            encoder.write(validity, Numbers.GeneralizedTime)
+                        else:
+                            raise ValueError("Invalid certificate validity length")
                 with encoder.construct(Numbers.Sequence):
                     with encoder.construct(Numbers.Set):
                         with encoder.construct(Numbers.Sequence):
@@ -238,11 +240,11 @@ class Certificate:
                         raise CertificateDecodingError(compressed_certificate, "issuer incorrect length")
                     issuer = value
                 if tag.nr == 2:
-                    if len(value) > self.validity_not_before_max_len or len(value) < self.validity_not_before_min_len:
+                    if len(value) not in self.validity_lengths:
                         raise CertificateDecodingError(compressed_certificate, "not before incorrect length")
                     validity_not_before = value
                 if tag.nr == 3:
-                    if len(value) > self.validity_not_after_max_len or len(value) < self.validity_not_after_min_len:
+                    if len(value) not in self.validity_lengths:
                         raise CertificateDecodingError(compressed_certificate, "not after incorrect length")
                     validity_not_after = value
                 if tag.nr == 4:
@@ -291,13 +293,11 @@ class Certificate:
                 raise ValueError("Issuer has incorrect length")
             encoder.write(self.issuer, 1, cls=Classes.Context)
         if self.validity_not_before != self.default_validity_not_before:
-            if len(self.validity_not_before) > self.validity_not_before_max_len or \
-             len(self.validity_not_before) < self.validity_not_before_min_len:
+            if len(self.validity_not_before) not in self.validity_lengths:
                 raise ValueError("Not Before has incorrect length")
             encoder.write(self.validity_not_before, 2, cls=Classes.Context)
         if self.validity_not_after != self.default_validity_not_after:
-            if len(self.validity_not_after) > self.validity_not_after_max_len or \
-             len(self.validity_not_after) < self.validity_not_after_min_len:
+            if len(self.validity_not_after) not in self.validity_lengths:
                 raise ValueError("Not After has incorrect length")
             encoder.write(self.validity_not_after, 3, cls=Classes.Context)
         if self.subject != self.default_subject:
