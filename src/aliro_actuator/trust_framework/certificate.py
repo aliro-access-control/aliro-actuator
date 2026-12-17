@@ -174,8 +174,11 @@ class Certificate:
                             encoder.write("2.5.4.3", Numbers.ObjectIdentifier)
                             encoder.write(self.issuer, Numbers.UTF8String)
                 with encoder.construct(Numbers.Sequence):
-                    encoder.write(self.validity_not_before, Numbers.UTCTime)
-                    encoder.write(self.validity_not_after, Numbers.UTCTime)
+                    for validity in (self.validity_not_before, self.validity_not_after):
+                        if len(validity) == 15:
+                            encoder.write(validity, Numbers.GeneralizedTime)
+                        else:
+                            encoder.write(validity, Numbers.UTCTime)
                 with encoder.construct(Numbers.Sequence):
                     with encoder.construct(Numbers.Set):
                         with encoder.construct(Numbers.Sequence):
